@@ -114,14 +114,17 @@ function renderLoadMsg() {
 }
 
 // ---- 屋外モード（日なた・グローブ向け表示） ----
-// 画面のデザイン: 'stylish'（スタイリッシュ・既定）か 'standard'（デジタル庁デザインシステムに沿った標準）
+// 画面のデザイン: 'material'（Google のアプリ風・既定。地図を画面いっぱいに）か 'standard'（デジタル庁デザインシステムに沿った標準）
+// （以前の 'stylish' は material に置き換えた）
 function setTheme(t, save = true) {
   document.documentElement.dataset.theme = t;
   if (save) store.set('theme', t);
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.content = t === 'stylish' ? '#1e1b4b' : '#264af4';
+  if (meta) meta.content = t === 'material' ? '#ffffff' : '#264af4';
 }
-setTheme(store.get('theme') || 'stylish', false);
+setTheme(store.get('theme') === 'standard' ? 'standard' : 'material', false);
+const material = () => document.documentElement.dataset.theme === 'material';
+const spotsFull = () => document.body.classList.contains('spots-full');
 function setOutdoor(on, save = true) {
   document.documentElement.toggleAttribute('data-outdoor', on);
   $('#outdoor').setAttribute('aria-pressed', on);
@@ -727,7 +730,10 @@ document.addEventListener('click', (e) => {
 
 function renderSpots() {
   // 検索欄は作り直さない（入力中にほかの更新が来てもフォーカスを失わないように）
-  if (!$('#spot-list')) $('#view').innerHTML = '<div id="spot-list"></div>';
+  if (!$('#spot-list')) {
+    $('#view').innerHTML = (spotsFull() ? SHEET_HANDLE : '') + '<div id="spot-list"></div>';
+    if (spotsFull()) { setSheet(null); bindSheetHandle(); }
+  }
   if (!$('#q')) {
     $('#search-slot').innerHTML = `<input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="名前・料理で探す（例：じんだいじ、ラーメン）" aria-label="名前で探す">`;
     $('#q').value = state.q;
@@ -745,6 +751,7 @@ function renderSpots() {
 }
 function renderSpotList() {
   const box = $('#spot-list'); if (!box) return;
+  if (spotsFull()) state.spotMap = false; // 地図はいつも後ろにあるので、一覧と切り替えない
   if (state.plansView) { renderPlansView(box); return; }
   if (state.q.trim()) {
     // 「近くの○○」は現在地（取れなければ起点）のまわりを探す
@@ -763,7 +770,7 @@ function renderSpotList() {
       + (!hits.length ? '<p class="empty">見つかりませんでした。ひらがなや別の呼び方でも試してください。</p>'
         : state.spotMap ? '<div id="spot-map"></div>' : hits.slice(0, 100).map(spotCard).join(''))
       + netSection(net, netHits);
-    bindMapToggle(state.spotMap ? hits.concat(netHits) : hits);
+    bindMapToggle(state.spotMap || spotsFull() ? hits.concat(netHits) : hits);
     return;
   }
   const cands = spotCandidates();
@@ -1065,12 +1072,17 @@ function pinIcon(s, opts = {}) {
 // ---- 候補を地図で見る（一覧・検索結果の全件。近いピンは数字の丸にまとめ、寄ると分かれる） ----
 let spotMap = null;
 const SPOT_MAP_MAX = 60000; // グルメなども含めた「すべて」でも全部入る数
-const mapToggle = () => `<div class="actions"><button type="button" class="btn" id="t-map">${state.spotMap ? '☰ 一覧で見る' : '🗺 地図で見る'}</button></div>`;
+const mapToggle = () => spotsFull() ? '' : `<div class="actions"><button type="button" class="btn" id="t-map">${state.spotMap ? '☰ 一覧で見る' : '🗺 地図で見る'}</button></div>`;
 function bindMapToggle(list) {
   const t = $('#t-map'); if (t) t.onclick = () => { buzz(); state.spotMap = !state.spotMap; renderSpotList(); };
+  // 全画面（Google のアプリ風）: 地図は画面の後ろ（#map-full）にいつも出しておき、候補が変わったときだけ描き直す
+  const full = spotsFull(), sig = `${list.length}|${list[0] && list[0].id}|${list.length && list[list.length - 1].id}`;
+  if (full && spotMap && spotMap.sig === sig && $('#map-full #spot-map')) return;
   if (spotMap) { spotMap.remove(); spotMap = null; }
-  if (!state.spotMap || !$('#spot-map') || typeof L === 'undefined') return;
+  if (full) $('#map-full').innerHTML = '<div id="spot-map"></div>';
+  if (!(full || state.spotMap) || !$('#spot-map') || typeof L === 'undefined') return;
   spotMap = L.map('spot-map', { renderer: L.canvas({ tolerance: 8 }) }).setView([DATA.cfg.origin.lat, DATA.cfg.origin.lon], 10);
+  spotMap.sig = sig;
   baseLayers(spotMap);
   L.circleMarker([DATA.cfg.origin.lat, DATA.cfg.origin.lon], { radius: 7, color: '#000', fillColor: '#fff', fillOpacity: 1, weight: 3 })
     .bindTooltip(esc(DATA.cfg.origin.name)).addTo(spotMap);
@@ -1104,7 +1116,7 @@ function bindMapToggle(list) {
     spotMap.on('moveend zoomend', refresh);
     refresh();
   }
-  if (shown.length) spotMap.fitBounds(L.latLngBounds((top.length ? top : shown).map((s) => [s.lat, s.lon])).pad(0.05), { maxZoom: 14 });
+  if (shown.length) spotMap.fitBounds(L.latLngBounds((top.length ? top : shown).map((s) => [s.lat, s.lon])).pad(0.05), { maxZoom: 14, ...(full ? { paddingTopLeft: [16, 120], paddingBottomRight: [16, sheetPx() + 16] } : {}) });
 }
 function spotPopup(s) {
   INFO_ITEMS.set(s.id, s); // 「ここを目的地にする」で使う
@@ -2040,18 +2052,21 @@ const curvOf = (c) => (c.curvStars = c.curvStars || Lib.curvStars(Lib.curviness(
 const tourFull = () => store.get('tourFull') !== false;
 store.set('tourFull', true); // 「通常表示に戻す」はそのときだけ。次に開いたときは全画面に戻る
 // パネルの高さ。min はつまみだけ（地図をほぼ全画面で見る。雨雲を見るときなど）
-const SHEET = { min: () => 34, low: () => 132, half: () => Math.round(innerHeight * 0.5), high: () => innerHeight - 64 - (document.querySelector('.tabs').offsetHeight || 56) };
+const SHEET = { min: () => 34, low: () => 132, half: () => Math.round(innerHeight * 0.5),
+  high: () => innerHeight - (spotsFull() ? 120 : 64) - (document.querySelector('.tabs').offsetHeight || 56) }; // 探索では上の検索欄と絞り込みを隠さない
+const SHEET_HANDLE = '<div class="sheet-handle" role="button" tabindex="0" aria-label="パネルの高さを変える（ドラッグか、押して切り替え）"><span></span></div>';
 const SHEET_NEXT = { min: 'low', low: 'half', half: 'high', high: 'min' };
 let sheetSnap = store.get('sheetSnap') || 'half';
 function setSheet(snap, px) {
   if (snap) { sheetSnap = snap; store.set('sheetSnap', snap); }
   document.documentElement.style.setProperty('--sheet-h', `${Math.round(px != null ? px : SHEET[sheetSnap]())}px`);
 }
-const sheetPx = () => (document.body.classList.contains('tour-full') ? SHEET[sheetSnap]() : 0);
+const sheetPx = () => (document.body.matches('.tour-full, .spots-full') ? SHEET[sheetSnap]() : 0);
 function placeTourMap(dest) {
   const full = tourFull() && state.tab === 'touring';
   document.body.classList.toggle('tour-full', full);
   if (!full) document.body.classList.remove('drawer-open');
+  document.body.classList.remove('from-edit');
   const box = $('#map-full'), top = $('#tour-top');
   box.innerHTML = '';
   document.querySelectorAll('body > .tour-drawer').forEach((e) => e.remove()); // 前に描いた分
@@ -2061,14 +2076,27 @@ function placeTourMap(dest) {
   // 設定のパネルは下のパネルの外へ（中に置くと iPhone では下のパネルの枠の中しか見えない）
   document.body.appendChild($('#view #tour-drawer'));
   setSheet(null);
-  $('#view').insertAdjacentHTML('afterbegin', '<div class="sheet-handle" role="button" tabindex="0" aria-label="パネルの高さを変える（ドラッグか、押して切り替え）"><span></span></div>');
+  $('#view').insertAdjacentHTML('afterbegin', SHEET_HANDLE);
   const rt = tour.route;
-  top.innerHTML = `<div class="tt-main"><strong>${dest ? isBack(dest) ? `帰り：${esc(dest.name)} → ${esc(tour.back.name)}` : esc(dest.loop ? dest.road.name : dest.name) : '目的地を選んでください'}</strong>
-      <span>${rt ? `約${Math.round(rt.km)}km・${fmtMin(Math.round(rt.min))}${rt.toll ? '・有料あり' : ''}` : dest ? '「ルート候補を探す」で道を引きます' : '下のパネルで選ぶか、地図のコースを押す'}</span></div>
-    ${rt ? '<button type="button" class="btn primary" id="tt-nav">ナビ</button>' : ''}
-    <button type="button" class="icon" id="tt-menu" aria-label="走り方・立ち寄りの範囲・ドライブコースの表示" aria-expanded="${document.body.classList.contains('drawer-open')}">☰</button>`;
+  // 上のカード（Google マップの経路の画面のように）: 出発地・目的地の 2 段と ⇅（帰り道に入れ替え）、走り方のチップ、ルートの要約とナビ
+  const from = dest ? tripStart(dest).name : homeStart().name, to = dest ? (dest.loop ? `${dest.road.name}（周回）` : tripEnd(dest).name) : '';
+  const opt = (k, label) => `<button type="button" class="chip" data-tt-opt="${k}" aria-pressed="${!!tour.opts[k]}">${label}</button>`;
+  top.innerHTML = `<div class="tt-dirs"><div class="tt-fields">
+      <button type="button" class="tt-field" id="tt-from"><span class="tt-dot" aria-hidden="true"></span><span class="tt-name"><small>出発</small>${esc(from)}</span></button>
+      <button type="button" class="tt-field" id="tt-to"><span class="tt-pin" aria-hidden="true"></span><span class="tt-name">${to ? `<small>目的地</small>${esc(to)}` : '<span class="tt-ph">目的地を選ぶ・検索する</span>'}</span></button></div>
+      ${dest && !dest.loop ? `<button type="button" class="icon tt-swap" id="tt-swap" aria-label="${isBack(dest) ? '行きに戻す' : '帰り道に入れ替え（目的地→現在地）'}" ${tour.busy ? 'disabled' : ''}>⇅</button>` : ''}</div>
+    <div class="tt-opts chips">${opt('noToll', '有料なし')}${opt('fewHighways', '高速少なめ')}${opt('bike', '🏍バイク向け')}</div>
+    ${rt ? `<div class="tt-sum"><span>${isBack(dest) ? '🏠帰り・' : ''}<strong>${fmtMin(Math.round(rt.min))}</strong>（約${Math.round(rt.km)}km${rt.toll ? '・有料あり' : ''}）</span><button type="button" class="btn primary" id="tt-nav">▶ ナビ開始</button></div>` : ''}`;
   if ($('#tt-nav')) $('#tt-nav').onclick = () => { buzz(); const n = $('#nav'); if (n) n.click(); };
-  // ☰: 横から設定のパネル（走り方・立ち寄りの範囲・ドライブコースの表示）を出す
+  // 押すと下のパネルの入力欄へ（入力のしくみはパネルの中の同じもの）
+  const toSheet = () => { if (sheetSnap === 'min' || sheetSnap === 'low') setSheet('half'); $('#view').scrollTo({ top: 0 }); };
+  $('#tt-from').onclick = () => { buzz(); document.body.classList.add('from-edit'); toSheet(); const f = $('#from-form'); if (f && f.hidden) $('#from-find').click(); };
+  $('#tt-to').onclick = () => { buzz(); toSheet(); const q = $('#dq'); if (q) q.focus(); };
+  if ($('#tt-swap')) $('#tt-swap').onclick = () => { const b = $('#route-back'); if (b) b.click(); };
+  top.querySelectorAll('[data-tt-opt]').forEach((b) => { b.onclick = () => { const cb = $(`#tour-drawer [data-opt="${b.dataset.ttOpt}"]`); if (cb) cb.click(); }; });
+  // ◈: 下から「地図の表示」のパネル（雨雲・立ち寄り・コース・屋外のタイルと、走り方・立ち寄りの範囲）を出す
+  $('#map-full .map-wrap').insertAdjacentHTML('beforeend', `<button type="button" class="btn map-layers" id="tt-menu" aria-label="地図の表示と走り方" aria-expanded="${document.body.classList.contains('drawer-open')}">◈</button>`);
+  document.documentElement.style.setProperty('--tt-h', `${top.offsetHeight + 16}px`); // 地図の上のボタンを上のカードの下に並べる
   const drawer = (on) => { document.body.classList.toggle('drawer-open', on); $('#tt-menu').setAttribute('aria-expanded', on); };
   $('#tt-menu').onclick = () => { buzz(); drawer(!document.body.classList.contains('drawer-open')); };
   $('#dr-close').onclick = () => { buzz(); drawer(false); };
@@ -2106,7 +2134,7 @@ function bindSheetHandle() {
   h.onpointerup = end; h.onpointercancel = end;
   h.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSheet(SHEET_NEXT[sheetSnap]); } };
 }
-addEventListener('resize', () => { if (document.body.classList.contains('tour-full')) setSheet(null); });
+addEventListener('resize', () => { if (document.body.matches('.tour-full, .spots-full')) setSheet(null); });
 function renderTouring() {
   const dest = currentDest();
   // 保存してあったルートの目的地が、今の地方のデータにない（起点を変えた・自動で集めた道が範囲の外）ときは、ルートも出さない
@@ -2177,8 +2205,11 @@ function renderTouring() {
     ${road ? `<p class="notice">${closedNow ? '⚠ <strong>今月は通行止め・閉鎖の期間です。</strong>' : ''}${road.toll ? `有料道路（${road.fee ? esc(road.fee) : '料金は公式サイトで確認'}）。` : ''}${esc(road.note)}${road.closed ? `<br>⚠ ${esc(road.closed)}` : ''}${(road.alerts || []).map((a) => `<br>⚠ <strong>${esc(a)}</strong>`).join('')}${noBikeHtml(road)}${routeIssueHtml(road)}${road.noBike && tour.opts.bike ? '<br>⚠ <strong>「バイク向け」で探していますが、このコースはバイクでは走れません。</strong>' : ''}</p>${courseSources(road)}`
       : dest && dest.note ? `<p class="notice">⚠ ${esc(dest.note)}</p>` : ''}
     ${sns ? `<div class="actions"><a class="btn" href="${esc(sns.x)}" target="_blank" rel="noopener">#X で最新情報</a><a class="btn" href="${esc(sns.instagram)}" target="_blank" rel="noopener">#Instagram</a></div>` : ''}
-    <div class="tour-drawer" id="tour-drawer">${tourFull() ? `<div class="drawer-head"><strong>表示と走り方</strong>
+    <div class="tour-drawer" id="tour-drawer">${tourFull() ? `<div class="drawer-head"><strong>地図の表示と走り方</strong>
       <button type="button" class="btn" id="dr-normal">通常表示に戻す</button><button type="button" class="icon" id="dr-close" aria-label="閉じる">✕</button></div>` : ''}
+    ${tourFull() ? `<div class="layer-tiles">${[['radar', '🌧', '雨雲', RADAR.on], ['stops', '🛍', '立ち寄り', stopsOnMap()], ['courses', '🛣', 'コース・峠', tour.showCourses],
+      ['outdoor', '☀', '屋外モード', document.documentElement.hasAttribute('data-outdoor')]].map(([k, e, l, on]) =>
+      `<button type="button" class="tile" data-tile="${k}" aria-pressed="${on}"><span aria-hidden="true">${e}</span>${l}</button>`).join('')}</div>` : ''}
     ${tour.route ? `<label class="check"><input type="checkbox" id="stops-on-map" ${stopsOnMap() ? 'checked' : ''}>立ち寄り候補のアイコンを地図に表示（外しても選んだものは出ます）</label>` : ''}
     <details class="tools" id="tour-opts" ${tourFull() || store.get('tourOptsOpen') ? 'open' : ''}><summary>⚙走り方・立ち寄りの範囲（${optSummary()}）</summary>
     <fieldset class="opts"><legend><strong>走り方</strong></legend>
@@ -2329,6 +2360,14 @@ function renderTouring() {
   bindCourseLegend();
   $('#tour-opts').addEventListener('toggle', (e) => store.set('tourOptsOpen', e.target.open));
   const som = $('#stops-on-map'); if (som) som.onchange = (e) => { buzz(); store.set('stopsOnMap', e.target.checked); styleMarkers(); };
+  // 「地図の表示」のタイル: 押すと同じ働きのボタン・チェックを押す（立ち寄りはルートがあるときだけ）
+  const TILE = { radar: '#radar-toggle', stops: '#stops-on-map', courses: '#show-courses', outdoor: '#outdoor' };
+  const TILE_ON = { radar: () => RADAR.on, stops: stopsOnMap, courses: () => tour.showCourses, outdoor: () => document.documentElement.hasAttribute('data-outdoor') };
+  document.querySelectorAll('[data-tile]').forEach((b) => {
+    const k = b.dataset.tile, el = $(TILE[k]);
+    b.disabled = !el;
+    b.onclick = () => { $(TILE[k]).click(); const t = $(`[data-tile="${k}"]`); if (t) t.setAttribute('aria-pressed', TILE_ON[k]()); };
+  });
   $('#show-courses').onchange = (e) => { tour.showCourses = e.target.checked; store.set('showCourses', tour.showCourses); renderTouring(); };
   const rr = $('#rain-route'); if (rr) rr.onclick = () => { buzz(); rainRoutes(); };
   // 出発地を変える（ルートは探し直し。目的地はそのまま）
@@ -2571,7 +2610,7 @@ function layoutPins() {
     }
   }
 }
-const fitPad = () => (document.body.classList.contains('tour-full') ? { paddingTopLeft: [16, 72], paddingBottomRight: [16, sheetPx() + radarPx() + 16] }
+const fitPad = () => (document.body.classList.contains('tour-full') ? { paddingTopLeft: [16, ($('#tour-top').offsetHeight || 56) + 16], paddingBottomRight: [16, sheetPx() + radarPx() + 16] }
   : { paddingTopLeft: [16, 16], paddingBottomRight: [16, radarPx() + 16] });
 function drawMap(dest, stops) {
   if (typeof L === 'undefined') { $('#map').textContent = '地図を読み込めませんでした（圏外の可能性があります）。'; return; }
@@ -3500,8 +3539,8 @@ function renderSettings() {
   const prevToken = $('#token'), typed = prevToken ? prevToken.value : '', focused = document.activeElement === prevToken;
   $('#view').innerHTML = `<h2>表示</h2>
     <fieldset class="opts"><legend><strong>画面のデザイン</strong></legend>
-      <label class="check"><input type="radio" name="theme" value="stylish" ${document.documentElement.dataset.theme === 'stylish' ? 'checked' : ''}>スタイリッシュ（グラデーション・丸みのあるカード。端末がダークモードなら暗い配色）</label>
-      <label class="check"><input type="radio" name="theme" value="standard" ${document.documentElement.dataset.theme !== 'stylish' ? 'checked' : ''}>標準（デジタル庁デザインシステムに沿った、はっきりした表示）</label></fieldset>
+      <label class="check"><input type="radio" name="theme" value="material" ${material() ? 'checked' : ''}>Google のアプリ風（地図を画面いっぱいに、一覧は下から引き出す。端末がダークモードなら暗い配色）</label>
+      <label class="check"><input type="radio" name="theme" value="standard" ${material() ? '' : 'checked'}>標準（デジタル庁デザインシステムに沿った、はっきりした表示）</label></fieldset>
     <label class="check"><input type="checkbox" id="set-outdoor" ${document.documentElement.hasAttribute('data-outdoor') ? 'checked' : ''}>屋外モード（日なた・グローブ向けに大きく太く表示。屋外モード中は標準の配色）</label>
     <details class="help"><summary aria-label="説明を見る">i</summary>画面上の「☀屋外」でも切り替えられます。ツーリングタブを開くと自動でオンになります。</details>
     ${installHtml()}
@@ -3537,7 +3576,7 @@ function renderSettings() {
   el.innerHTML = Object.entries(GENRES).map(([g, l]) => `<button type="button" class="chip" data-g="${g}" aria-pressed="${state.favGenres.has(g)}">${l}</button>`).join('');
   el.onclick = (e) => { const b = e.target.closest('.chip'); if (b) { buzz(); toggle(state.favGenres, b.dataset.g); store.set('favGenres', [...state.favGenres]); renderAll(); } };
   $('#set-outdoor').onchange = (e) => setOutdoor(e.target.checked);
-  document.querySelectorAll('input[name="theme"]').forEach((r) => { r.onchange = () => { buzz(); setTheme(r.value); }; });
+  document.querySelectorAll('input[name="theme"]').forEach((r) => { r.onchange = () => { buzz(); setTheme(r.value); renderAll(); }; });
   if (typed) $('#token').value = typed;
   if (focused) $('#token').focus();
   bindUpdate();
@@ -3720,6 +3759,14 @@ document.querySelector('.tabs').onclick = (e) => {
 function renderAll() {
   if (!DATA.cfg) return; // config.json を読めなかった（圏外で開いた）ときは、その案内を出したままにする
   document.body.dataset.tab = state.tab;
+  // 探索（スポット）も Google のアプリ風では地図を画面いっぱいに、一覧は下から引き出すパネルに
+  const sf = state.tab === 'spots' && material();
+  if (sf !== spotsFull() || !sf) {
+    if (spotMap && $('#map-full #spot-map')) { spotMap.remove(); spotMap = null; $('#map-full').innerHTML = ''; }
+    if ($('#spot-list')) $('#view').innerHTML = ''; // パネルのつまみの有無が変わるので一覧を作り直す
+  }
+  if (sf && map) { try { map.remove(); } catch { /* 既に消えている */ } map = null; $('#map-full').innerHTML = ''; } // ツーリングの地図は戻ったときに作り直す
+  document.body.classList.toggle('spots-full', sf);
   if (state.tab !== 'touring') {
     document.body.classList.remove('tour-full', 'drawer-open'); $('#tour-top').hidden = true; document.querySelectorAll('body > .tour-drawer').forEach((e) => e.remove());
     // 通常の表示では地図がパネルの中にあり、下で消える。地図のオブジェクトだけ残ると、あとで動かしたときにエラーになる
