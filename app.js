@@ -1116,7 +1116,7 @@ function bindMapToggle(list) {
     spotMap.on('moveend zoomend', refresh);
     refresh();
   }
-  if (shown.length) spotMap.fitBounds(L.latLngBounds((top.length ? top : shown).map((s) => [s.lat, s.lon])).pad(0.05), { maxZoom: 14, ...(full ? { paddingTopLeft: [16, 120], paddingBottomRight: [16, sheetPx() + 16] } : {}) });
+  if (shown.length) spotMap.fitBounds(L.latLngBounds((top.length ? top : shown).map((s) => [s.lat, s.lon])).pad(0.05), { maxZoom: 14, ...(full ? { paddingTopLeft: [wide() ? SIDE : 16, wide() ? 16 : 120], paddingBottomRight: [16, sheetPx() + 16] } : {}) });
 }
 function spotPopup(s) {
   INFO_ITEMS.set(s.id, s); // 「ここを目的地にする」で使う
@@ -2061,7 +2061,11 @@ function setSheet(snap, px) {
   if (snap) { sheetSnap = snap; store.set('sheetSnap', snap); }
   document.documentElement.style.setProperty('--sheet-h', `${Math.round(px != null ? px : SHEET[sheetSnap]())}px`);
 }
-const sheetPx = () => (document.body.matches('.tour-full, .spots-full') ? SHEET[sheetSnap]() : 0);
+// 横長の画面（PC・タブレット・スマホの横向き）では、パネルは下でなく左に（style.css の @media と同じ条件）
+const WIDE = '(min-width: 900px), (min-width: 600px) and (orientation: landscape)';
+const wide = () => matchMedia(WIDE).matches;
+const SIDE = 424; // 左のパネルの幅＋すき間
+const sheetPx = () => (document.body.matches('.tour-full, .spots-full') && !wide() ? SHEET[sheetSnap]() : 0);
 function placeTourMap(dest) {
   const full = tourFull() && state.tab === 'touring';
   document.body.classList.toggle('tour-full', full);
@@ -2610,7 +2614,7 @@ function layoutPins() {
     }
   }
 }
-const fitPad = () => (document.body.classList.contains('tour-full') ? { paddingTopLeft: [16, ($('#tour-top').offsetHeight || 56) + 16], paddingBottomRight: [16, sheetPx() + radarPx() + 16] }
+const fitPad = () => (document.body.classList.contains('tour-full') ? { paddingTopLeft: wide() ? [SIDE, 16] : [16, ($('#tour-top').offsetHeight || 56) + 16], paddingBottomRight: [16, sheetPx() + radarPx() + 16] }
   : { paddingTopLeft: [16, 16], paddingBottomRight: [16, radarPx() + 16] });
 function drawMap(dest, stops) {
   if (typeof L === 'undefined') { $('#map').textContent = '地図を読み込めませんでした（圏外の可能性があります）。'; return; }

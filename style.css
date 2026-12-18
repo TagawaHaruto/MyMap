@@ -538,7 +538,7 @@ body.spots-full header.bar h1 { display: none; }
 body.spots-full #search-slot { order: 0; flex: 1 1 auto; }
 body.spots-full .bar-actions .weather { min-height: 48px; max-width: 120px; padding: 0 10px; border: 0; border-radius: 16px; background: var(--bg); font-size: 0.62rem;
   box-shadow: 0 1px 3px rgba(60, 64, 67, 0.3), 0 1px 2px rgba(60, 64, 67, 0.15); }
-body.spots-full :is(#install-banner, #load-msg, #update-msg) { order: 2; flex: 1 0 calc(100% - 16px); position: relative; z-index: 1058; margin: 8px 8px 0; font-size: 0.8rem; }
+body.spots-full :is(#install-banner, #load-msg, #update-msg) { order: 2; flex: 1 0 calc(100% - 16px); position: relative; z-index: 2; /* 下のパネルより下（一覧を隠さない） */ margin: 8px 8px 0; font-size: 0.8rem; }
 body.spots-full :is(#filters, #rec) { order: 1; position: relative; z-index: 1058; max-width: calc(50% - 12px); margin: 8px 0 0 8px; padding: 0 12px;
   border: 0; border-radius: 16px; background: var(--bg); box-shadow: 0 1px 3px rgba(60, 64, 67, 0.3), 0 1px 2px rgba(60, 64, 67, 0.15); }
 body.spots-full :is(#filters, #rec) > summary { min-height: 36px; font-size: 0.78rem; }
@@ -590,3 +590,28 @@ body.spots-full :is(#filters, #rec)[open] { flex: 1 0 calc(100% - 16px); max-wid
 :root[data-theme="material"]:not([data-outdoor]) body.spots-full .map-full .leaflet-top { top: calc(96px + env(safe-area-inset-top)); }
 :root[data-theme="material"]:not([data-outdoor]) .leaflet-touch .leaflet-control-layers-toggle { width: 36px; height: 36px; background-size: 20px; }
 :root[data-theme="material"]:not([data-outdoor]) .leaflet-touch .leaflet-control-layers { border: 0; border-radius: 12px; box-shadow: var(--shadow); }
+
+/* ---- 横長の画面（PC・タブレット・スマホの横向き）: パネルは左（幅 400px）、地図は右に広く（Google マップの PC 版のように） ---- */
+@media (min-width: 900px), (min-width: 600px) and (orientation: landscape) {
+  :is(body.tour-full, body.spots-full) #view { left: 8px; right: auto; width: 400px; height: auto !important; bottom: calc(var(--tab-h) + 8px + env(safe-area-inset-bottom));
+    border-radius: 16px !important; transition: none; }
+  body.tour-full #view { top: calc(var(--tt-h, 64px) + env(safe-area-inset-top)); }
+  body.spots-full #view { top: 104px; }
+  :is(body.tour-full, body.spots-full) #view .sheet-handle { height: 8px; pointer-events: none; }
+  :is(body.tour-full, body.spots-full) #view .sheet-handle span { display: none; }
+  body.tour-full .tour-top { right: auto; width: 400px; }
+  body.spots-full { max-width: 416px; }
+  /* お知らせは左のパネルに隠れないよう、地図の上（インストールの案内は上、読み込みの知らせは下）に */
+  body.spots-full :is(#install-banner, #load-msg, #update-msg) { position: fixed; z-index: 1058; left: 424px; right: 64px; margin: 0; }
+  body.spots-full #install-banner { top: 8px; }
+  body.spots-full :is(#load-msg, #update-msg) { bottom: calc(var(--tab-h) + 40px + env(safe-area-inset-bottom)); } /* 上の検索欄・絞り込み・お知らせを左の列に（地図とパネルは固定の位置なので関係しない） */
+  :is(body.tour-full, body.spots-full) .map-full .leaflet-left { left: 416px; }
+  body.spots-full .map-full .leaflet-top { top: 8px; }
+  body.tour-full .map-full .leaflet-top { top: 8px; }
+  body.tour-full .map-full :is(.map-layers, .map-pick) { top: 52px; }
+  body.tour-full .map-full .map-radar { top: 92px; }
+  :root[data-theme="material"]:not([data-outdoor]) body.tour-full .map-full .map-layers { top: 52px; }
+  :root[data-theme="material"]:not([data-outdoor]) body.tour-full .map-full .map-radar { top: 92px; }
+  body.tour-full .map-full .radar-bar { left: 416px; bottom: 22px; }
+  body.tour-full .tour-drawer { left: 8px; right: auto; width: 400px; bottom: calc(var(--tab-h) + 8px + env(safe-area-inset-bottom)); border-radius: 16px; }
+}
