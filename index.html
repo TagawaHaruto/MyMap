@@ -22,6 +22,7 @@
 <body>
   <header class="bar">
     <h1>MyMap</h1>
+    <div id="search-slot"></div>
     <div class="bar-actions">
       <button id="weather" class="weather" type="button" aria-pressed="false">天気を確認中…</button>
       <button id="outdoor" class="weather" type="button" aria-pressed="false" title="日なたでも見やすい表示">☀屋外</button>
@@ -31,7 +32,6 @@
   <p id="load-msg" class="notice" role="status" hidden></p>
   <p id="update-msg" class="notice" role="status" hidden></p>
 
-  <div id="search-slot"></div>
   <details id="filters" class="filters">
     <summary><span id="f-sum"></span><span id="f-count" class="count"></span></summary>
     <div class="row"><span class="label">移動</span><div id="f-mode" class="chips"></div></div>
