@@ -543,3 +543,50 @@ body.spots-full :is(#filters, #rec) { order: 1; position: relative; z-index: 105
   border: 0; border-radius: 16px; background: var(--bg); box-shadow: 0 1px 3px rgba(60, 64, 67, 0.3), 0 1px 2px rgba(60, 64, 67, 0.15); }
 body.spots-full :is(#filters, #rec) > summary { min-height: 36px; font-size: 0.78rem; }
 body.spots-full :is(#filters, #rec)[open] { flex: 1 0 calc(100% - 16px); max-width: none; max-height: 45vh; overflow-y: auto; overscroll-behavior: contain; margin: 8px 8px 0; padding-bottom: 8px; }
+/* ---- Google のアプリ風はコンパクトに（縦を詰める）。屋外モードでは大きいまま ---- */
+:root[data-theme="material"]:not([data-outdoor]) { --tap: 32px; --gap: 4px; --tab-h: 48px; }
+:root[data-theme="material"]:not([data-outdoor]) body { font-size: 0.875rem; line-height: 1.45; }
+:root[data-theme="material"]:not([data-outdoor]) :is(.btn, .icon, .chip) { padding: 0 10px; font-size: 0.78rem; }
+:root[data-theme="material"]:not([data-outdoor]) .filters .chip { min-height: 26px; padding: 0 8px; font-size: 0.68rem; }
+:root[data-theme="material"]:not([data-outdoor]) .filters .row { margin: 1px 0; }
+:root[data-theme="material"]:not([data-outdoor]) .filters .label { padding-top: 4px; font-size: 0.68rem; }
+:root[data-theme="material"]:not([data-outdoor]) .weather { padding: 0 8px; font-size: 0.7rem; }
+:root[data-theme="material"]:not([data-outdoor]) body.spots-full .bar-actions .weather { font-size: 0.6rem; line-height: 1.15; }
+:root[data-theme="material"]:not([data-outdoor]) .recommend { font-size: 0.8rem; }
+:root[data-theme="material"]:not([data-outdoor]) body.spots-full :is(#filters, #rec)[open] { max-height: 36vh; }
+:root[data-theme="material"]:not([data-outdoor]) :is(input[type="search"], input[type="password"], input[type="text"], select) { font-size: 0.82rem; }
+:root[data-theme="material"]:not([data-outdoor]) label.check { min-height: 30px; gap: 8px; }
+:root[data-theme="material"]:not([data-outdoor]) label.check input { width: 20px; height: 20px; }
+:root[data-theme="material"]:not([data-outdoor]) .card { padding: 8px 10px; }
+:root[data-theme="material"]:not([data-outdoor]) main { padding: 6px 12px 24px; gap: 6px; }
+:root[data-theme="material"]:not([data-outdoor]) h2 { font-size: 1rem; margin: 10px 0 4px; }
+:root[data-theme="material"]:not([data-outdoor]) .actions { margin-top: 4px; }
+:root[data-theme="material"]:not([data-outdoor]) :is(.filters, .recommend) > summary { min-height: 32px; }
+:root[data-theme="material"]:not([data-outdoor]) .tabs button { font-size: 0.66rem; line-height: 1.1; }
+:root[data-theme="material"]:not([data-outdoor]) .tabs button span { width: 48px; height: 24px; font-size: 0.95rem; }
+:root[data-theme="material"]:not([data-outdoor]) #q { min-height: 40px; border-radius: 20px; padding: 0 16px; }
+:root[data-theme="material"]:not([data-outdoor]) .head-btns :is(.btn, .icon) { min-height: 30px; min-width: 34px; }
+:root[data-theme="material"]:not([data-outdoor]) .stop .info-btn { min-height: 26px; }
+:root[data-theme="material"]:not([data-outdoor]) .leaflet-touch .leaflet-bar a { width: 36px; height: 36px; line-height: 36px; font-size: 18px; }
+:root[data-theme="material"]:not([data-outdoor]) .leaflet-bar.locate { width: 36px; height: 36px; line-height: 36px; font-size: 18px; }
+/* 全画面の地図のパネル・上のカード・地図の上のボタン */
+:root[data-theme="material"]:not([data-outdoor]) :is(body.tour-full, body.spots-full) #view :is(.btn, select, input, .chip) { min-height: 30px; font-size: 0.76rem; padding-top: 0; padding-bottom: 0; }
+:root[data-theme="material"]:not([data-outdoor]) :is(body.tour-full, body.spots-full) #view .tour-bar .btn { min-height: 34px; font-size: 0.8rem; }
+:root[data-theme="material"]:not([data-outdoor]) :is(body.tour-full, body.spots-full) #view .sheet-handle { height: 22px; }
+:root[data-theme="material"]:not([data-outdoor]) .tour-top { gap: 4px; padding: 6px 6px 6px 8px; }
+:root[data-theme="material"]:not([data-outdoor]) .tt-fields { gap: 3px; }
+:root[data-theme="material"]:not([data-outdoor]) .tt-field { min-height: 30px; padding: 0 10px; font-size: 0.8rem; }
+:root[data-theme="material"]:not([data-outdoor]) .tour-top .tt-swap { min-width: 32px; min-height: 32px; }
+:root[data-theme="material"]:not([data-outdoor]) .tour-top .tt-opts .chip { min-height: 26px; padding: 0 8px; font-size: 0.7rem; }
+:root[data-theme="material"]:not([data-outdoor]) .tour-top .btn { min-height: 30px; padding: 0 12px; font-size: 0.76rem; }
+:root[data-theme="material"]:not([data-outdoor]) :is(.map-radar, .map-pick, .map-full-btn) { min-height: 30px; font-size: 0.74rem; }
+:root[data-theme="material"]:not([data-outdoor]) body.tour-full .map-full .map-layers { min-width: 34px; min-height: 34px; font-size: 1rem; top: calc(var(--tt-h, 64px) + 50px + env(safe-area-inset-top)); }
+:root[data-theme="material"]:not([data-outdoor]) body.tour-full .map-full .map-radar { top: calc(var(--tt-h, 64px) + 90px + env(safe-area-inset-top)); }
+:root[data-theme="material"]:not([data-outdoor]) .tile { padding: 4px 2px; font-size: 0.68rem; }
+:root[data-theme="material"]:not([data-outdoor]) .tile span { font-size: 1.05rem; }
+:root[data-theme="material"]:not([data-outdoor]) body.tour-full .tour-drawer label.check { min-height: 28px; }
+:root[data-theme="material"]:not([data-outdoor]) body.spots-full .bar-actions .weather { min-height: 40px; }
+:root[data-theme="material"]:not([data-outdoor]) body.spots-full :is(#filters, #rec) > summary { min-height: 30px; font-size: 0.74rem; }
+:root[data-theme="material"]:not([data-outdoor]) body.spots-full .map-full .leaflet-top { top: calc(96px + env(safe-area-inset-top)); }
+:root[data-theme="material"]:not([data-outdoor]) .leaflet-touch .leaflet-control-layers-toggle { width: 36px; height: 36px; background-size: 20px; }
+:root[data-theme="material"]:not([data-outdoor]) .leaflet-touch .leaflet-control-layers { border: 0; border-radius: 12px; box-shadow: var(--shadow); }
